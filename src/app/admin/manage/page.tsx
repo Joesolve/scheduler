@@ -151,6 +151,18 @@ export default function ManageEventsPage() {
 
   const trainerNames = ["All", ...settings.trainers.map((t) => t.name)];
   const { lists } = settings;
+
+  // Export must use exactly the same filters as the table above,
+  // including the date range (only when the range checkbox is on).
+  const exportParams = new URLSearchParams({
+    trainer: filters.trainer,
+    status: filters.status,
+    source: filters.source,
+    client: filters.client,
+  });
+  if (useDateRange && filters.dateFrom) exportParams.set("dateFrom", filters.dateFrom);
+  if (useDateRange && filters.dateTo) exportParams.set("dateTo", filters.dateTo);
+
   return (
     <div>
       <PageHeader title="🔍 Manage Events" subtitle={`${events.length} event(s) found`} />
@@ -320,7 +332,7 @@ export default function ManageEventsPage() {
           {events.length > 0 && (
             <div className="p-4 border-t border-slate-100">
               <a
-                href={`/api/events/export?${new URLSearchParams({ trainer: filters.trainer, status: filters.status, source: filters.source, client: filters.client })}`}
+                href={`/api/events/export?${exportParams}`}
                 className="text-sm text-brand-orange hover:underline"
               >
                 ⬇️ Download filtered data (Excel)

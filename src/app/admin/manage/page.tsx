@@ -21,7 +21,7 @@ function opts(arr: string[]) {
   return arr.map((v) => ({ value: v, label: v }));
 }
 
-const RECENT_DAYS = 7;
+const RECENT_DAYS = 14;
 
 // Action types that mean "the event was added", not edited afterwards.
 const ADDED_ACTIONS = ["Created", "Imported", "Migrated", "Duplicated"];
@@ -91,7 +91,7 @@ export default function ManageEventsPage() {
     }
   }, [filters, useDateRange]);
 
-  // Recent section ignores the filters below: always the last 7 days of
+  // Recent section ignores the filters below: always the last 14 days of
   // added/modified events, newest change first.
   const fetchRecent = useCallback(async () => {
     setRecentLoading(true);
@@ -178,7 +178,7 @@ export default function ManageEventsPage() {
         {error && <Alert type="error">{error}</Alert>}
         {success && <Alert type="success">{success}</Alert>}
 
-        {/* Recent Events (last 7 days: added + modified) */}
+        {/* Recent Events (last 14 days: added + modified) */}
         <Card className="overflow-hidden">
           <div className="px-4 py-3 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
             <div>

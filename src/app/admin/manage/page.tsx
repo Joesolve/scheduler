@@ -44,7 +44,9 @@ export default function ManageEventsPage() {
   const [success, setSuccess] = useState("");
 
   // Filters
-  const [filters, setFilters] = useState({ trainer: "All", status: "All", source: "All", client: "", dateFrom: "", dateTo: "" });
+  const currentYear = new Date().getFullYear();
+  const [years, setYears] = useState<number[]>([currentYear]);
+  const [filters, setFilters] = useState({ year: String(currentYear), title: "", trainer: "All", status: "All", source: "All", client: "", dateFrom: "", dateTo: "" });
   const [useDateRange, setUseDateRange] = useState(false);
 
   // Selection
@@ -58,11 +60,14 @@ export default function ManageEventsPage() {
 
   useEffect(() => {
     fetch("/api/settings").then((r) => r.json()).then(({ settings }) => setSettings(settings));
+    fetch("/api/events/years").then((r) => r.json()).then((d) => { if (Array.isArray(d.years) && d.years.length) setYears(d.years); }).catch(() => {});
   }, []);
 
   const fetchEvents = useCallback(async () => {
     setLoading(true);
     const params = new URLSearchParams();
+    params.set("year", filters.year); // one year at a time, never mixed
+    if (filters.title.trim()) params.set("title", filters.title.trim());
     if (filters.trainer !== "All") params.set("trainer", filters.trainer);
     if (filters.status !== "All") params.set("status", filters.status);
     if (filters.source !== "All") params.set("source", filters.source);
@@ -155,17 +160,19 @@ export default function ManageEventsPage() {
   // Export must use exactly the same filters as the table above,
   // including the date range (only when the range checkbox is on).
   const exportParams = new URLSearchParams({
+    year: filters.year,
     trainer: filters.trainer,
     status: filters.status,
     source: filters.source,
     client: filters.client,
   });
+  if (filters.title.trim()) exportParams.set("title", filters.title.trim());
   if (useDateRange && filters.dateFrom) exportParams.set("dateFrom", filters.dateFrom);
   if (useDateRange && filters.dateTo) exportParams.set("dateTo", filters.dateTo);
 
   return (
     <div>
-      <PageHeader title="🔍 Manage Events" subtitle={`${events.length} event(s) found`} />
+      <PageHeader title="🔍 Manage Events" subtitle={`${events.length} event(s) found in ${filters.year}`} />
 
       <div className="p-4 md:p-8 space-y-4 md:space-y-6">
         {error && <Alert type="error">{error}</Alert>}
@@ -229,6 +236,17 @@ export default function ManageEventsPage() {
 
         {/* Filters */}
         <Card className="p-4">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3">
+            <Select
+              label="Year"
+              value={filters.year}
+              onChange={(e) => setFilters((f) => ({ ...f, year: e.target.value, dateFrom: "", dateTo: "" }))}
+              options={years.map((y) => ({ value: String(y), label: String(y) }))}
+            />
+            <div className="col-span-2">
+              <Input label="Title" value={filters.title} onChange={(e) => setFilters((f) => ({ ...f, title: e.target.value }))} placeholder="Search title…" />
+            </div>
+          </div>
           <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
             <Select label="Trainer" value={filters.trainer} onChange={(e) => setFilters((f) => ({ ...f, trainer: e.target.value }))} options={opts(trainerNames)} />
             <Select label="Status" value={filters.status} onChange={(e) => setFilters((f) => ({ ...f, status: e.target.value }))} options={opts(["All", ...(lists.Statuses ?? [])])} />
@@ -243,8 +261,8 @@ export default function ManageEventsPage() {
           </div>
           {useDateRange && (
             <div className="grid grid-cols-2 gap-3 mt-3 max-w-md">
-              <Input label="From" type="date" value={filters.dateFrom} onChange={(e) => setFilters((f) => ({ ...f, dateFrom: e.target.value }))} />
-              <Input label="To" type="date" value={filters.dateTo} onChange={(e) => setFilters((f) => ({ ...f, dateTo: e.target.value }))} />
+              <Input label="From" type="date" min={`${filters.year}-01-01`} max={`${filters.year}-12-31`} value={filters.dateFrom} onChange={(e) => setFilters((f) => ({ ...f, dateFrom: e.target.value }))} />
+              <Input label="To" type="date" min={`${filters.year}-01-01`} max={`${filters.year}-12-31`} value={filters.dateTo} onChange={(e) => setFilters((f) => ({ ...f, dateTo: e.target.value }))} />
             </div>
           )}
         </Card>

@@ -4,6 +4,7 @@ import { authOptions } from "@/lib/auth";
 import prisma from "@/lib/db";
 import { generateTitle, sanitizeText, validateText, dateRange, MAX_CLIENT_LENGTH, MAX_TEXT_LENGTH, MAX_NOTES_LENGTH } from "@/lib/utils";
 import { isDateBlockedForTrainer, appendAudit } from "@/lib/settings";
+import { buildEventWhere } from "@/lib/eventFilters";
 
 // ─── GET /api/events ──────────────────────────────────────────────────────────
 export async function GET(req: NextRequest) {
@@ -11,30 +12,11 @@ export async function GET(req: NextRequest) {
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const { searchParams } = new URL(req.url);
-  const year = searchParams.get("year");
-  const month = searchParams.get("month");
-  const trainer = searchParams.get("trainer");
-  const status = searchParams.get("status");
-  const source = searchParams.get("source");
-  const client = searchParams.get("client");
-  const dateFrom = searchParams.get("dateFrom");
-  const dateTo = searchParams.get("dateTo");
 
-  // Build where clause
-  const where: any = {};
-
-  if (year && month) {
-    const y = parseInt(year);
-    const m = parseInt(month);
-    where.date = {
-      gte: new Date(y, m - 1, 1),
-      lt: new Date(y, m, 1),
-    };
-  } else if (dateFrom || dateTo) {
-    where.date = {};
-    if (dateFrom) where.date.gte = new Date(dateFrom);
-    if (dateTo) where.date.lte = new Date(dateTo);
-  }
+  // Year, date range, trainer/status/source/client/title filters
+  // (shared with the Excel export so both always match).
+  const { where, error: filterError } = buildEventWhere(searchParams);
+  if (filterError) return NextResponse.json({ error: filterError }, { status: 400 });
 
   // Trainers can only see their own events
   if (session.user.role === "trainer") {
@@ -46,14 +28,6 @@ export async function GET(req: NextRequest) {
       { AND: [{ isMarked: true }, { markedFor: "All" }] },
     ];
   }
-
-  if (trainer && trainer !== "All") {
-    where.trainerCalendar = { contains: trainer };
-  }
-  if (status && status !== "All") where.status = status;
-  if (source && source !== "All") where.source = source;
-  // SQLite LIKE is case-insensitive for ASCII by default
-  if (client) where.client = { contains: client };
 
   // Recent activity: only events added/modified since the given timestamp,
   // newest change first.

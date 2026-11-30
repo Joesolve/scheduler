@@ -3,29 +3,16 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import prisma from "@/lib/db";
 import * as XLSX from "xlsx";
+import { buildEventWhere } from "@/lib/eventFilters";
 
 export async function GET(req: NextRequest) {
   const session = await getServerSession(authOptions);
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const { searchParams } = new URL(req.url);
-  const trainer = searchParams.get("trainer");
-  const status = searchParams.get("status");
-  const source = searchParams.get("source");
-  const client = searchParams.get("client");
-  const dateFrom = searchParams.get("dateFrom");
-  const dateTo = searchParams.get("dateTo");
-
-  const where: any = {};
-  if (trainer && trainer !== "All") where.trainerCalendar = { contains: trainer };
-  if (status && status !== "All") where.status = status;
-  if (source && source !== "All") where.source = source;
-  if (client) where.client = { contains: client };
-  if (dateFrom || dateTo) {
-    where.date = {};
-    if (dateFrom) where.date.gte = new Date(dateFrom);
-    if (dateTo) where.date.lte = new Date(dateTo);
-  }
+  // Same filters as the Manage Events table (year, date range, title, etc.)
+  const { where, error: filterError } = buildEventWhere(searchParams);
+  if (filterError) return NextResponse.json({ error: filterError }, { status: 400 });
   // Trainers only see their own
   if (session.user.role === "trainer" && session.user.trainerName) {
     where.trainerCalendar = { contains: session.user.trainerName };
